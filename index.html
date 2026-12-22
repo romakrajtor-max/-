@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Медиафайл • Просмотр</title>
+    <style>
+        /* =========================================================
+           БАЗОВЫЕ СТИЛИ И ПЕРЕМЕННЫЕ (iOS / Системный минимализм)
+           ========================================================= */
+        :root {
+            --bg-main: #f2f2f7;
+            --card-bg: #ffffff;
+            --text-primary: #1c1c1e;
+            --text-secondary: #8e8e93;
+            --accent: #007aff;
+            --accent-hover: #0066d6;
+            --danger: #ff3b30;
+            --danger-dark: #d70015;
+            --glass-bg: rgba(28, 28, 30, 0.84);
+            --glass-border: rgba(255, 255, 255, 0.14);
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --safe-left: env(safe-area-inset-left, 0px);
+            --safe-right: env(safe-area-inset-right, 0px);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-main: #000000;
+                --card-bg: #1c1c1e;
+                --text-primary: #f2f2f7;
+                --text-secondary: #98989d;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-primary);
+            touch-action: manipulation;
+        }
+
+        /* =========================================================
+           ЭКРАН-ПРИМАНКА (BAIT SCREEN)
+           ========================================================= */
+        #baitScreen {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: calc(20px + var(--safe-top)) calc(20px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(20px + var(--safe-left));
+            z-index: 10;
+            transition: opacity 0.25s ease;
+        }
+
+        .bait-card {
+            width: 100%;
+            max-width: 360px;
+            background: var(--card-bg);
+            border-radius: 26px;
+            padding: 24px;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.12);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(128, 128, 128, 0.12);
+        }
+
+        /* Превью для «Секретное фото» */
+        .photo-preview {
+            width: 100%;
+            height: 210px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, #3a1c71 0%, #d76d77 50%, #ffaf7b 100%);
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .photo-preview::before {
+            content: "";
+            position: absolute;
+            inset: -20px;
+            background:
+                radial-gradient(circle at 30% 35%, rgba(255,255,255,0.45), transparent 45%),
+                radial-gradient(circle at 75% 65%, rgba(0,0,0,0.35), transparent 50%);
+            filter: blur(18px);
+        }
+
+        .photo-blur-layer {
+            position: absolute;
+            inset: 0;
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            background: rgba(0, 0, 0, 0.28);
+        }
+
+        .lock-badge {
+            position: relative;
+            z-index: 2;
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.22);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+        }
+
+        .lock-label {
+            position: relative;
+            z-index: 2;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+            background: rgba(0, 0, 0, 0.35);
+            padding: 4px 12px;
+            border-radius: 999px;
+        }
+
+        /* Иконка для Подарка / Файла / Удачи */
+        .bait-icon-wrap {
+            width: 76px;
+            height: 76px;
+            margin: 6px auto 18px;
+            border-radius: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 38px;
+        }
+
+        .icon-gift { background: linear-gradient(135deg, #ff2d55, #ff9500); color: #fff; box-shadow: 0 8px 22px rgba(255, 45, 85, 0.3); }
+        .icon-file { background: linear-gradient(135deg, #ff3b30, #c81d25); color: #fff; box-shadow: 0 8px 22px rgba(255, 59, 48, 0.28); }
+        .icon-luck { background: linear-gradient(135deg, #5856d6, #af52de); color: #fff; box-shadow: 0 8px 22px rgba(88, 86, 214, 0.3); }
+
+        .bait-title {
+            font-size: 20px;
+            font-weight: 700;
+            margin: 0 0 6px;
+            letter-spacing: -0.3px;
+        }
+
+        .bait-subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin: 0 0 22px;
+            line-height: 1.4;
+        }
+
+        .bait-action-btn {
+            width: 100%;
+            padding: 15px 20px;
+            border: none;
+            border-radius: 16px;
+            background: var(--accent);
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.12s ease, background-color 0.15s ease;
+            box-shadow: 0 6px 18px rgba(0, 122, 255, 0.28);
+        }
+
+        .bait-action-btn:active {
+            transform: scale(0.97);
+            background: var(--accent-hover);
+        }
+
+        /* Скромная кнопка настроек внизу */
+        #settingsTrigger {
+            position: fixed;
+            bottom: calc(16px + var(--safe-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(142, 142, 147, 0.16);
+            color: var(--text-secondary);
+            border: none;
+            border-radius: 999px;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            opacity: 0.55;
+            transition: opacity 0.2s ease;
+            z-index: 20;
+        }
+
+        #settingsTrigger:hover, #settingsTrigger:active {
+            opacity: 1;
+        }
+
+        /* Невидимая зона тройного тапа в левом верхнем углу */
+        #secretCorner {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 72px;
+            height: 72px;
+            z-index: 95;
+            background: transparent;
+        }
+
+        /* =========================================================
+           CANVAS ДЛЯ БИТОГО ЭКРАНА
+           ========================================================= */
+        #crackCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 40;
+            pointer-events: none;
+            display: none;
+        }
+
+        #crackCanvas.active {
+            display: block;
+            pointer-events: auto;
+        }
+
+        /* =========================================================
+           СИСТЕМНОЕ ОКНО СБРОСА ДАННЫХ (FAKE SYSTEM WIPE)
+           ========================================================= */
+        #wipeOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
+            background: rgba(0, 0, 0, 0.52);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        #wipeOverlay.active {
+            display: flex;
+        }
+
+        .wipe-modal {
+            width: 100%;
+            max-width: 350px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(26px);
+            -webkit-backdrop-filter: blur(26px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 22px 20px 20px;
+            color: #ffffff;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+            position: relative;
+        }
+
+        .wipe-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .danger-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--danger);
+            box-shadow: 0 0 12px var(--danger);
+            flex-shrink: 0;
+            animation: pulseRed 0.7s infinite alternate;
+        }
+
+        @keyframes pulseRed {
+            from { opacity: 0.45; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1.15); }
+        }
+
+        .wipe-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin: 0;
+            color: #ff453a;
+            line-height: 1.25;
+        }
+
+        .wipe-desc {
+            font-size: 13.5px;
+            color: rgba(255, 255, 255, 0.88);
+            margin: 0 0 16px;
+            line-height: 1.4;
+        }
+
+        .progress-wrap {
+            width: 100%;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff3b30, #ff6961);
+            border-radius: 999px;
+            transition: width 0.12s linear;
+        }
+
+        .progress-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.72);
+            font-variant-numeric: tabular-nums;
+            margin-bottom: 12px;
+        }
+
+        .wipe-log {
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 10px 12px;
+            height: 82px;
+            overflow: hidden;
+            font-family: ui-monospace, "SF Mono", Menlo, monospace;
+            font-size: 11px;
+            line-height: 1.5;
+            color: #ff9f0a;
+            margin-bottom: 16px;
+        }
+
+        .wipe-log-line {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Кнопка отмены (умеет убегать по экрану) */
+        .cancel-slot {
+            height: 48px;
+            position: relative;
+        }
+
+        #cancelWipeBtn {
+            width: 100%;
+            height: 48px;
+            border: none;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease, transform 0.12s ease;
+        }
+
+        #cancelWipeBtn.floating {
+            position: fixed;
+            width: auto;
+            min-width: 170px;
+            padding: 0 20px;
+            z-index: 75;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            transition: left 0.14s cubic-bezier(0.22, 1, 0.36, 1), top 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease;
+        }
+
+        #cancelWipeBtn.boosted {
+            background: var(--danger);
+            color: #ffffff;
+            box-shadow: 0 0 24px rgba(255, 59, 48, 0.7);
+        }
+
+        /* Анимация тряски экрана */
+        .shake {
+            animation: screenShake 0.24s linear;
+        }
+
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-4px, 2px); }
+            40% { transform: translate(4px, -3px); }
+            60% { transform: translate(-3px, -2px); }
+            80% { transform: translate(3px, 2px); }
+        }
+
+        /* =========================================================
+           ЧЁРНЫЙ ЭКРАН ПЕРЕЗАГРУЗКИ
+           ========================================================= */
+        #rebootScreen {
+            position: fixed;
+            inset: 0;
+            background: #000000;
+            z-index: 80;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #rebootScreen.active {
+            display: flex;
+        }
+
+        .ios-spinner {
+            width: 36px;
+            height: 36px;
+            border: 3px solid rgba(255, 255, 255, 0.18);
+            border-top-color: #ffffff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* =========================================================
+           ЭКРАН РАЗОБЛАЧЕНИЯ (REVEAL)
+           ========================================================= */
+        #revealScreen {
+            position: fixed;
+            inset: 0;
+            z-index: 85;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            animation: fadeIn 0.3s ease;
+        }
+
+        #revealScreen.active {
+            display: flex;
+        }
+
+        .reveal-card {
+            width: 100%;
+            max-width: 350px;
+            background: #1c1c1e;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 26px;
+            padding: 28px 22px;
+            text-align: center;
+            color: #ffffff;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+        }
+
+        .reveal-emoji {
+            font-size: 54px;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        .reveal-title {
+            font-size: 20px;
+            font-weight: 700;
+            margin: 0 0 8px;
+        }
+
+        .reveal-text {
+            font-size: 14px;
+            color: #aeaeb2;
+            margin: 0 0 22px;
+            line-height: 1.45;
+        }
+
+        .reveal-btn {
+            width: 100%;
+            padding: 14px 18px;
+            border: none;
+            border-radius: 15px;
+            background: #34c759;
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* =========================================================
+           ПАНЕЛЬ НАСТРОЕК АВТОРА (MODAL)
+           ========================================================= */
+        #settingsModal {
+            position: fixed;
+            inset: 0;
+            z-index: 90;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+
+        #settingsModal.active {
+            display: flex;
+        }
+
+        .settings-sheet {
+            width: 100%;
+            max-width: 440px;
+            background: var(--card-bg);
+            border-radius: 26px 26px 0 0;
+            padding: 20px 20px calc(22px + var(--safe-bottom));
+            max-height: 88vh;
+            overflow-y: auto;
+            box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
+        }
+
+        .sheet-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+        }
+
+        .sheet-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .sheet-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(142, 142, 147, 0.2);
+            color: var(--text-primary);
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .setting-group {
+            margin-bottom: 18px;
+        }
+
+        .setting-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .chip-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .chip-btn {
+            padding: 11px 10px;
+            border-radius: 13px;
+            border: 1.5px solid rgba(142, 142, 147, 0.25);
+            background: transparent;
+            color: var(--text-primary);
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .chip-btn.selected {
+            border-color: var(--accent);
+            background: rgba(0, 122, 255, 0.14);
+            color: var(--accent);
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(142, 142, 147, 0.12);
+            margin-bottom: 12px;
+        }
+
+        .toggle-row span {
+            font-size: 14.5px;
+            font-weight: 600;
+        }
+
+        .switch {
+            position: relative;
+            width: 48px;
+            height: 28px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            inset: 0;
+            background: #8e8e93;
+            border-radius: 999px;
+            transition: 0.2s;
+            cursor: pointer;
+        }
+
+        .slider::before {
+            content: "";
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            left: 3px;
+            bottom: 3px;
+            background: #ffffff;
+            border-radius: 50%;
+            transition: 0.2s;
+        }
+
+        .switch input:checked + .slider {
+            background: #34c759;
+        }
+
+        .switch input:checked + .slider::before {
+            transform: translateX(20px);
+        }
+
+        .settings-action-btn {
+            width: 100%;
+            padding: 13px 16px;
+            border-radius: 14px;
+            border: none;
+            font-size: 14.5px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+
+        .btn-victim {
+            background: #ff9500;
+            color: #ffffff;
+        }
+
+        .btn-copy {
+            background: rgba(0, 122, 255, 0.14);
+            color: var(--accent);
+        }
+
+        /* Всплывающее уведомление (Toast) */
+        #toast {
+            position: fixed;
+            top: calc(16px + var(--safe-top));
+            left: 50%;
+            transform: translateX(-50%) translateY(-120%);
+            background: rgba(28, 28, 30, 0.94);
+            color: #ffffff;
+            padding: 11px 18px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 500;
+            z-index: 100;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+            text-align: center;
+            max-width: 90vw;
+            pointer-events: none;
+        }
+
+        #toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Невидимая зона тройного тапа для возврата настроек -->
+    <div id="secretCorner" aria-hidden="true"></div>
+
+    <!-- Уведомление Toast -->
+    <div id="toast"></div>
+
+    <!-- 1. ЭКРАН-ПРИМАНКА -->
+    <main id="baitScreen">
+        <div class="bait-card" id="baitCard">
+            <!-- Содержимое подставляется динамически -->
+        </div>
+        <button id="settingsTrigger" type="button">⚙️ Настроить</button>
+    </main>
+
+    <!-- 2. ПОЛНОЭКРАННЫЙ CANVAS ДЛЯ БИТОГО ЭКРАНА -->
+    <canvas id="crackCanvas"></canvas>
+
+    <!-- 3. СИСТЕМНОЕ ОКНО СБРОСА ДАННЫХ -->
+    <div id="wipeOverlay">
+        <div class="wipe-modal" id="wipeModal">
+            <div class="wipe-header">
+                <span class="danger-dot"></span>
+                <h2 class="wipe-title" id="wipeTitle">⚠️ Критический сбой памяти</h2>
+            </div>
+            <p class="wipe-desc" id="wipeDesc">
+                Запущена экстренная очистка галереи и облака...
+            </p>
+            <div class="progress-wrap">
+                <div class="progress-bar" id="wipeProgressBar"></div>
+            </div>
+            <div class="progress-meta">
+                <span id="wipeStatusText">Удаление разделов...</span>
+                <span id="wipePercentText">0%</span>
+            </div>
+            <div class="wipe-log" id="wipeLog"></div>
+            <div class="cancel-slot">
+                <button id="cancelWipeBtn" type="button">Отменить очистку</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. ЭКРАН ПЕРЕЗАГРУЗКИ -->
+    <div id="rebootScreen">
+        <div class="ios-spinner"></div>
+    </div>
+
+    <!-- 5. ЭКРАН РАЗОБЛАЧЕНИЯ -->
+    <div id="revealScreen">
+        <div class="reveal-card">
+            <span class="reveal-emoji" id="revealEmoji">😂</span>
+            <h2 class="reveal-title" id="revealTitle">Спокойно, всё на месте!</h2>
+            <p class="reveal-text" id="revealText">Тебя только что разыграли. Ни один файл не пострадал.</p>
+            <button class="reveal-btn" id="resetPrankBtn" type="button">Сбросить и попробовать снова</button>
+        </div>
+    </div>
+
+    <!-- 6. ПАНЕЛЬ НАСТРОЕК АВТОРА -->
+    <div id="settingsModal">
+        <div class="settings-sheet">
+            <div class="sheet-header">
+                <h3 class="sheet-title">Настройки пранка</h3>
+                <button class="sheet-close" id="closeSettingsBtn" type="button">✕</button>
+            </div>
+
+            <div class="setting-group">
+                <span class="setting-label">Тип приманки</span>
+                <div class="chip-grid" id="baitSelector">
+                    <button type="button" class="chip-btn" data-bait="photo">🔒 Секретное фото</button>
+                    <button type="button" class="chip-btn" data-bait="gift">🎁 Тебе подарок</button>
+                    <button type="button" class="chip-btn" data-bait="file">📄 Важный файл</button>
+                    <button type="button" class="chip-btn" data-bait="luck">🍀 Проверка удачи</button>
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <span class="setting-label">Режим ловушки</span>
+                <div class="chip-grid" id="trapSelector">
+                    <button type="button" class="chip-btn" data-trap="combo" style="grid-column: span 2;">💥 Комбо (Трещина + Сброс)</button>
+                    <button type="button" class="chip-btn" data-trap="wipe">⚠️ Сброс данных</button>
+                    <button type="button" class="chip-btn" data-trap="crack">📱 Битый экран</button>
+                </div>
+            </div>
+
+            <div class="toggle-row">
+                <span>🔊 Звуковые эффекты</span>
+                <label class="switch">
+                    <input type="checkbox" id="soundToggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <button type="button" class="settings-action-btn btn-victim" id="victimModeBtn">
+                🕶️ Режим жертвы (скрыть настройки)
+            </button>
+            <button type="button" class="settings-action-btn btn-copy" id="copyLinkBtn">
+                🔗 Скопировать ссылку с параметрами
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Ловушка по ссылке: Битый экран и Сброс данных
+         * Чистый JS + HTML5 Canvas + Web Audio API (оптимизировано для iOS Safari)
+         */
+        (function () {
+            'use strict';
+
+            /* =========================================================
+               1. СОСТОЯНИЕ ПРИЛОЖЕНИЯ И URL-ПАРАМЕТРЫ
+               ========================================================= */
+            const params = new URLSearchParams(window.location.search);
+            const validBaits = ['photo', 'gift', 'file', 'luck'];
+            const validTraps = ['combo', 'wipe', 'crack'];
+
+            const state = {
+                bait: validBaits.includes(params.get('bait')) ? params.get('bait') : 'photo',
+                trap: validTraps.includes(params.get('trap')) ? params.get('trap') : 'combo',
+                sound: params.get('sound') !== '0',
+                hideSettings: params.get('hide') === '1',
+                activeMode: null, // 'wipe' | 'crack' | 'combo' | null
+                crackCount: 0,
+                wipeProgress: 0,
+                wipeSpeed: 1,
+                wipeTimer: null,
+                cancelAttempts: 0,
+                longPressTimer: null
+            };
+
+            /* =========================================================
+               2. DOM-ЭЛЕМЕНТЫ
+               ========================================================= */
+            const baitScreen = document.getElementById('baitScreen');
+            const baitCard = document.getElementById('baitCard');
+            const settingsTrigger = document.getElementById('settingsTrigger');
+            const secretCorner = document.getElementById('secretCorner');
+            const toastEl = document.getElementById('toast');
+
+            const crackCanvas = document.getElementById('crackCanvas');
+            const ctx = crackCanvas.getContext('2d');
+
+            const wipeOverlay = document.getElementById('wipeOverlay');
+            const wipeModal = document.getElementById('wipeModal');
+            const wipeTitle = document.getElementById('wipeTitle');
+            const wipeDesc = document.getElementById('wipeDesc');
+            const wipeProgressBar = document.getElementById('wipeProgressBar');
+            const wipeStatusText = document.getElementById('wipeStatusText');
+            const wipePercentText = document.getElementById('wipePercentText');
+            const wipeLog = document.getElementById('wipeLog');
+            const cancelWipeBtn = document.getElementById('cancelWipeBtn');
+
+            const rebootScreen = document.getElementById('rebootScreen');
+            const revealScreen = document.getElementById('revealScreen');
+            const revealEmoji = document.getElementById('revealEmoji');
+            const revealTitle = document.getElementById('revealTitle');
+            const revealText = document.getElementById('revealText');
+            const resetPrankBtn = document.getElementById('resetPrankBtn');
+
+            const settingsModal = document.getElementById('settingsModal');
+            const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+            const soundToggle = document.getElementById('soundToggle');
+            const victimModeBtn = document.getElementById('victimModeBtn');
+            const copyLinkBtn = document.getElementById('copyLinkBtn');
+
+            /* =========================================================
+               3. WEB AUDIO API (СИНТЕЗ ЗВУКОВ ДЛЯ iOS SAFARI)
+               ========================================================= */
+            let audioCtx = null;
+
+            function ensureAudio() {
+                if (!state.sound) return null;
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!audioCtx) {
+                        audioCtx = new AudioContextClass();
+                    }
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                    return audioCtx;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            // Многослойный звук разбивающегося стекла
+            function playGlassSound() {
+                const ac = ensureAudio();
+                if (!ac) return;
+                const now = ac.currentTime;
+
+                // Слой 1: Резкий удар (белый шум с быстрой огибающей)
+                const bufferSize = Math.floor(ac.sampleRate * 0.35);
+                const noiseBuffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    output[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.045));
+                }
+
+                const noise = ac.createBufferSource();
+                noise.buffer = noiseBuffer;
+
+                const filter = ac.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.setValueAtTime(1400, now);
+
+                const noiseGain = ac.createGain();
+                noiseGain.gain.setValueAtTime(0.85, now);
+                noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+                noise.connect(filter);
+                filter.connect(noiseGain);
+                noiseGain.connect(ac.destination);
+                noise.start(now);
+
+                // Слой 2: Звон мелких осколков (высокочастотные синусы/треугольники)
+                const freqs = [2800, 3950, 5100, 6400, 7800];
+                freqs.forEach((f, idx) => {
+                    const osc = ac.createOscillator();
+                    const g = ac.createGain();
+                    osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+                    const start = now + idx * 0.012;
+                    osc.frequency.setValueAtTime(f + Math.random() * 400, start);
+                    osc.frequency.exponentialRampToValueAtTime(f * 0.75, start + 0.14);
+
+                    g.gain.setValueAtTime(0.16, start);
+                    g.gain.exponentialRampToValueAtTime(0.001, start + 0.15);
+
+                    osc.connect(g);
+                    g.connect(ac.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.16);
+                });
+            }
+
+            // Резкий системный сигнал тревоги
+            function playAlarmSound() {
+                const ac = ensureAudio();
+                if (!ac) return;
+                const now = ac.currentTime;
+
+                [0, 0.18, 0.36].forEach((offset) => {
+                    const osc = ac.createOscillator();
+                    const g = ac.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(880, now + offset);
+                    osc.frequency.setValueAtTime(620, now + offset + 0.07);
+
+                    g.gain.setValueAtTime(0.001, now + offset);
+                    g.gain.linearRampToValueAtTime(0.22, now + offset + 0.015);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.15);
+
+                    osc.connect(g);
+                    g.connect(ac.destination);
+                    osc.start(now + offset);
+                    osc.stop(now + offset + 0.16);
+                });
+            }
+
+            // Короткий звук убегающей кнопки / ускорения
+            function playBlipSound(isBoost) {
+                const ac = ensureAudio();
+                if (!ac) return;
+                const now = ac.currentTime;
+                const osc = ac.createOscillator();
+                const g = ac.createGain();
+                osc.type = isBoost ? 'square' : 'sine';
+                osc.frequency.setValueAtTime(isBoost ? 240 : 520, now);
+                osc.frequency.exponentialRampToValueAtTime(isBoost ? 110 : 880, now + 0.11);
+
+                g.gain.setValueAtTime(0.18, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+                osc.connect(g);
+                g.connect(ac.destination);
+                osc.start(now);
+                osc.stop(now + 0.13);
+            }
+
+            /* =========================================================
+               4. РЕНДЕР ЭКРАНА-ПРИМАНКИ
+               ========================================================= */
+            const baitTemplates = {
+                photo: {
+                    pageTitle: 'IMG_4821.HEIC • Просмотр',
+                    html: `
+                        <div class="photo-preview">
+                            <div class="photo-blur-layer"></div>
+                            <div class="lock-badge">
+                                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                </svg>
+                            </div>
+                            <span class="lock-label">Скрытое медиа</span>
+                        </div>
+                        <h1 class="bait-title">Секретное фото</h1>
+                        <p class="bait-subtitle">IMG_4821.HEIC • 3,4 МБ</p>
+                        <button type="button" class="bait-action-btn" id="mainBaitBtn">Открыть фото</button>
+                    `
+                },
+                gift: {
+                    pageTitle: 'Тебе подарок 🎁',
+                    html: `
+                        <div class="bait-icon-wrap icon-gift">🎁</div>
+                        <h1 class="bait-title">Тебе подарок!</h1>
+                        <p class="bait-subtitle">Кто-то отправил тебе персональный сюрприз. Нажми ниже, чтобы открыть.</p>
+                        <button type="button" class="bait-action-btn" id="mainBaitBtn">Забрать подарок</button>
+                    `
+                },
+                file: {
+                    pageTitle: 'Срочно_посмотри.pdf',
+                    html: `
+                        <div class="bait-icon-wrap icon-file">📄</div>
+                        <h1 class="bait-title">Срочно_посмотри.pdf</h1>
+                        <p class="bait-subtitle">Пересланный документ • 1,8 МБ • Проверено</p>
+                        <button type="button" class="bait-action-btn" id="mainBaitBtn">Открыть файл</button>
+                    `
+                },
+                luck: {
+                    pageTitle: 'Проверка удачи',
+                    html: `
+                        <div class="bait-icon-wrap icon-luck">🍀</div>
+                        <h1 class="bait-title">Проверка удачи</h1>
+                        <p class="bait-subtitle">Узнай, что ждёт тебя сегодня — займёт ровно 1 секунду.</p>
+                        <button type="button" class="bait-action-btn" id="mainBaitBtn">Нажми, чтобы узнать результат</button>
+                    `
+                }
+            };
+
+            function renderBait() {
+                const tpl = baitTemplates[state.bait] || baitTemplates.photo;
+                document.title = tpl.pageTitle;
+                baitCard.innerHTML = tpl.html;
+                settingsTrigger.style.display = state.hideSettings ? 'none' : 'block';
+
+                const btn = document.getElementById('mainBaitBtn');
+                if (btn) {
+                    btn.addEventListener('click', handleBaitClick);
+                }
+            }
+
+            /* =========================================================
+               5. ПРОЦЕДУРНЫЙ CANVAS «БИТЫЙ ЭКРАН»
+               ========================================================= */
+            function resizeCanvas() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                crackCanvas.width = Math.floor(window.innerWidth * dpr);
+                crackCanvas.height = Math.floor(window.innerHeight * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function drawCrackImpact(x, y, intensity) {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const maxRadius = Math.hypot(w, h) * (0.55 + Math.random() * 0.35);
+
+                // 1. Точка удара (белое раздробленное ядро)
+                const coreGrad = ctx.createRadialGradient(x, y, 1, x, y, 22);
+                coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+                coreGrad.addColorStop(0.4, 'rgba(220, 235, 255, 0.55)');
+                coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = coreGrad;
+                ctx.beginPath();
+                ctx.arc(x, y, 22, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 2. Радиальные лучи трещин
+                const rayCount = 14 + Math.floor(Math.random() * 8);
+                const rayAngles = [];
+
+                for (let i = 0; i < rayCount; i++) {
+                    const angle = (i / rayCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
+                    rayAngles.push(angle);
+                    const rayLen = maxRadius * (0.35 + Math.random() * 0.65);
+
+                    let cx = x;
+                    let cy = y;
+                    let currAngle = angle;
+                    const steps = 10 + Math.floor(Math.random() * 8);
+                    const stepLen = rayLen / steps;
+
+                    const points = [{ x: cx, y: cy }];
+                    for (let s = 0; s < steps; s++) {
+                        currAngle += (Math.random() - 0.5) * 0.24;
+                        cx += Math.cos(currAngle) * stepLen;
+                        cy += Math.sin(currAngle) * stepLen;
+                        points.push({ x: cx, y: cy });
+
+                        // Ветвление трещины
+                        if (s > 1 && Math.random() < 0.32) {
+                            drawSubBranch(cx, cy, currAngle + (Math.random() > 0.5 ? 0.55 : -0.55), stepLen * 2.2);
+                        }
+                    }
+
+                    // Тёмная тень грани
+                    ctx.beginPath();
+                    points.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
+                    ctx.lineWidth = 2.2 - (i % 3) * 0.4;
+                    ctx.stroke();
+
+                    // Светлый блик-грань со смещением 1px
+                    ctx.beginPath();
+                    points.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x + 1, p.y + 1) : ctx.lineTo(p.x + 1, p.y + 1));
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+                    ctx.lineWidth = 1.05;
+                    ctx.stroke();
+                }
+
+                // 3. Концентрические кольца (паутина сколов)
+                const rings = [24, 52, 92, 145, 210];
+                rings.forEach((r, rIdx) => {
+                    if (rIdx > 2 && Math.random() < 0.35) return;
+                    ctx.beginPath();
+                    for (let i = 0; i < rayAngles.length; i++) {
+                        const a1 = rayAngles[i];
+                        const a2 = rayAngles[(i + 1) % rayAngles.length];
+                        if (Math.random() < 0.22) continue;
+
+                        const rad1 = r + (Math.random() - 0.5) * 10;
+                        const rad2 = r + (Math.random() - 0.5) * 10;
+                        ctx.moveTo(x + Math.cos(a1) * rad1, y + Math.sin(a1) * rad1);
+                        ctx.lineTo(x + Math.cos(a2) * rad2, y + Math.sin(a2) * rad2);
+                    }
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+                    ctx.lineWidth = 0.9;
+                    ctx.stroke();
+                });
+
+                // 4. Мелкие осколки вокруг удара
+                for (let i = 0; i < 16; i++) {
+                    const dist = 8 + Math.random() * 55;
+                    const ang = Math.random() * Math.PI * 2;
+                    const sx = x + Math.cos(ang) * dist;
+                    const sy = y + Math.sin(ang) * dist;
+                    const size = 2 + Math.random() * 5;
+
+                    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.75)' : 'rgba(15,15,20,0.55)';
+                    ctx.beginPath();
+                    ctx.moveTo(sx, sy);
+                    ctx.lineTo(sx + size, sy + size * 0.4);
+                    ctx.lineTo(sx + size * 0.2, sy + size);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // 5. Локальный RGB-глитч и полоски «битых пикселей»
+                const glitchCount = 2 + intensity;
+                for (let g = 0; g < glitchCount; g++) {
+                    const isVert = Math.random() > 0.4;
+                    if (isVert) {
+                        const gx = x + (Math.random() - 0.5) * 140;
+                        const gw = 1 + Math.random() * 3;
+                        ctx.fillStyle = ['rgba(0,255,255,0.65)', 'rgba(255,0,128,0.65)', 'rgba(0,255,0,0.7)'][g % 3];
+                        ctx.fillRect(gx, 0, gw, h);
+                    } else {
+                        const gy = y + (Math.random() - 0.5) * 90;
+                        const gh = 2 + Math.random() * 5;
+                        ctx.fillStyle = 'rgba(255, 0, 80, 0.45)';
+                        ctx.fillRect(0, gy, w, gh);
+                        ctx.fillStyle = 'rgba(0, 240, 255, 0.45)';
+                        ctx.fillRect(0, gy + 2, w, gh * 0.6);
+                    }
+                }
+            }
+
+            function drawSubBranch(x, y, angle, length) {
+                const ex = x + Math.cos(angle) * length;
+                const ey = y + Math.sin(angle) * length;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(ex, ey);
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(x + 0.8, y + 0.8);
+                ctx.lineTo(ex + 0.8, ey + 0.8);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.lineWidth = 0.7;
+                ctx.stroke();
+            }
+
+            /* =========================================================
+               6. ЛОГИКА ЗАПУСКА ЛОВУШЕК
+               ========================================================= */
+            function handleBaitClick(e) {
+                // Координаты клика/тапа
+                const x = e.clientX || window.innerWidth / 2;
+                const y = e.clientY || window.innerHeight / 2;
+
+                // Разблокировка Web Audio API строго внутри обработчика клика
+                ensureAudio();
+
+                state.activeMode = state.trap;
+
+                if (state.trap === 'wipe') {
+                    playAlarmSound();
+                    startWipeMode(false);
+                } else if (state.trap === 'crack') {
+                    startCrackMode(x, y);
+                } else {
+                    // Режим Комбо (Трещина + Сброс)
+                    startComboMode(x, y);
+                }
+            }
+
+            function startCrackMode(x, y) {
+                resizeCanvas();
+                ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+                crackCanvas.classList.add('active');
+                state.crackCount = 1;
+
+                playGlassSound();
+                drawCrackImpact(x, y, 1);
+                triggerShake();
+            }
+
+            function startComboMode(x, y) {
+                resizeCanvas();
+                ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+                crackCanvas.classList.add('active');
+                state.crackCount = 1;
+
+                playGlassSound();
+                drawCrackImpact(x, y, 2);
+                triggerShake();
+
+                // Через 1.1 секунды — лёгкий глитч и системное окно сброса
+                setTimeout(() => {
+                    if (state.activeMode !== 'combo') return;
+                    drawCrackImpact(window.innerWidth * 0.5, window.innerHeight * 0.45, 3);
+                    playAlarmSound();
+                    startWipeMode(true);
+                }, 1100);
+            }
+
+            /* =========================================================
+               7. РЕЖИМ «СБРОС ДАННЫХ» (FAKE SYSTEM WIPE)
+               ========================================================= */
+            const fakeFiles = [
+                'IMG_2941.HEIC — удалено',
+                'Видео_отпуск.mov — удалено',
+                'Переписки_архив.db — очистка...',
+                'Заметки_пароли.txt — удалено',
+                'Контакты (418 записей) — сброс...',
+                'iCloud_Резервная_копия — стёрто',
+                'Голосовые_сообщения.m4a — удалено',
+                'Скриншоты_банк.png — удалено',
+                'Личная_галерея_2026 — очистка...',
+                'Системный_кэш_AppleID — сброс...'
+            ];
+
+            function startWipeMode(isCombo) {
+                wipeTitle.textContent = isCombo
+                    ? '⚠️ Обнаружено критическое повреждение матрицы'
+                    : '⚠️ Критический сбой памяти';
+                wipeDesc.textContent = isCombo
+                    ? 'Запущен аварийный сброс данных до заводских настроек...'
+                    : 'Запущена экстренная очистка галереи и облака...';
+
+                state.wipeProgress = 0;
+                state.wipeSpeed = 1;
+                state.cancelAttempts = 0;
+
+                // Сброс кнопки отмены
+                cancelWipeBtn.className = '';
+                cancelWipeBtn.style.left = '';
+                cancelWipeBtn.style.top = '';
+                cancelWipeBtn.textContent = 'Отменить очистку';
+
+                wipeLog.innerHTML = '';
+                wipeProgressBar.style.width = '0%';
+                wipePercentText.textContent = '0%';
+                wipeStatusText.textContent = 'Инициализация сброса...';
+
+                wipeOverlay.classList.add('active');
+
+                let fileIdx = 0;
+                clearInterval(state.wipeTimer);
+                state.wipeTimer = setInterval(() => {
+                    state.wipeProgress += (1.1 + Math.random() * 1.4) * state.wipeSpeed;
+
+                    if (state.wipeProgress >= 100) {
+                        state.wipeProgress = 100;
+                        updateWipeUI(100);
+                        clearInterval(state.wipeTimer);
+                        finishWipeSequence();
+                        return;
+                    }
+
+                    updateWipeUI(state.wipeProgress);
+
+                    if (Math.random() < 0.45) {
+                        const line = document.createElement('div');
+                        line.className = 'wipe-log-line';
+                        line.textContent = '> ' + fakeFiles[fileIdx % fakeFiles.length];
+                        wipeLog.appendChild(line);
+                        wipeLog.scrollTop = wipeLog.scrollHeight;
+                        fileIdx++;
+                    }
+                }, 140);
+            }
+
+            function updateWipeUI(val) {
+                const p = Math.min(100, Math.floor(val));
+                wipeProgressBar.style.width = p + '%';
+                wipePercentText.textContent = p + '%';
+                if (p > 75) {
+                    wipeStatusText.textContent = 'Очистка облака и ключей...';
+                } else if (p > 35) {
+                    wipeStatusText.textContent = 'Удаление фото и видео...';
+                }
+            }
+
+            // Главная фишка: убегающая и ускоряющая кнопка «Отменить очистку»
+            cancelWipeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                state.cancelAttempts++;
+
+                if (state.cancelAttempts <= 2) {
+                    // Первые 2 попытки — кнопка резко убегает
+                    playBlipSound(false);
+                    cancelWipeBtn.classList.add('floating');
+                    cancelWipeBtn.textContent = state.cancelAttempts === 1 ? 'Не успел!' : 'Поздно!';
+
+                    const btnW = 180;
+                    const btnH = 48;
+                    const pad = 20;
+                    const maxX = Math.max(pad, window.innerWidth - btnW - pad);
+                    const maxY = Math.max(pad + 40, window.innerHeight - btnH - pad - 40);
+
+                    const rx = pad + Math.random() * (maxX - pad);
+                    const ry = pad + 40 + Math.random() * (maxY - pad - 40);
+
+                    cancelWipeBtn.style.left = rx + 'px';
+                    cancelWipeBtn.style.top = ry + 'px';
+                } else {
+                    // Последующие нажатия — ускорение x2 и +15%
+                    playBlipSound(true);
+                    cancelWipeBtn.classList.add('boosted');
+                    cancelWipeBtn.textContent = 'Подтверждено! Ускорение x2...';
+                    state.wipeSpeed = Math.min(state.wipeSpeed + 1, 5);
+                    state.wipeProgress = Math.min(99, state.wipeProgress + 15);
+                    updateWipeUI(state.wipeProgress);
+                    triggerShake();
+                }
+            });
+
+            function finishWipeSequence() {
+                wipeOverlay.classList.remove('active');
+                cancelWipeBtn.classList.remove('floating', 'boosted');
+                rebootScreen.classList.add('active');
+
+                setTimeout(() => {
+                    rebootScreen.classList.remove('active');
+                    showReveal('😂', 'Спокойно, всё на месте!', 'Тебя только что разыграли. Ни один файл не пострадал.');
+                }, 1500);
+            }
+
+            /* =========================================================
+               8. ДОПОЛНИТЕЛЬНЫЕ КАСАНИЯ В РЕЖИМЕ «БИТЫЙ ЭКРАН»
+               ========================================================= */
+            crackCanvas.addEventListener('pointerdown', (e) => {
+                if (state.activeMode !== 'crack') return;
+                e.preventDefault();
+
+                const x = e.clientX;
+                const y = e.clientY;
+                state.crackCount++;
+
+                playGlassSound();
+                drawCrackImpact(x, y, Math.min(state.crackCount, 6));
+                triggerShake();
+
+                if (state.crackCount >= 6) {
+                    setTimeout(() => {
+                        if (state.activeMode === 'crack') {
+                            showReveal('😄', 'Расслабься, экран целый!', 'Это просто реалистичный пранк. С твоим стеклом всё в порядке.');
+                        }
+                    }, 350);
+                    return;
+                }
+
+                // Долгое удержание 2.5 секунды также открывает разоблачение
+                clearTimeout(state.longPressTimer);
+                state.longPressTimer = setTimeout(() => {
+                    if (state.activeMode === 'crack') {
+                        showReveal('😄', 'Расслабься, экран целый!', 'Это просто реалистичный пранк. С твоим стеклом всё в порядке.');
+                    }
+                }, 2500);
+            });
+
+            crackCanvas.addEventListener('pointerup', () => clearTimeout(state.longPressTimer));
+            crackCanvas.addEventListener('pointercancel', () => clearTimeout(state.longPressTimer));
+
+            /* =========================================================
+               9. ЭКРАН РАЗОБЛАЧЕНИЯ И СБРОС
+               ========================================================= */
+            function showReveal(emoji, title, text) {
+                revealEmoji.textContent = emoji;
+                revealTitle.textContent = title;
+                revealText.textContent = text;
+                revealScreen.classList.add('active');
+            }
+
+            function resetPrank() {
+                clearInterval(state.wipeTimer);
+                clearTimeout(state.longPressTimer);
+                state.activeMode = null;
+                state.crackCount = 0;
+
+                revealScreen.classList.remove('active');
+                wipeOverlay.classList.remove('active');
+                rebootScreen.classList.remove('active');
+                crackCanvas.classList.remove('active');
+                ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+                cancelWipeBtn.className = '';
+                cancelWipeBtn.style.left = '';
+                cancelWipeBtn.style.top = '';
+            }
+
+            resetPrankBtn.addEventListener('click', resetPrank);
+
+            function triggerShake() {
+                document.body.classList.remove('shake');
+                void document.body.offsetWidth;
+                document.body.classList.add('shake');
+            }
+
+            /* =========================================================
+               10. ПАНЕЛЬ НАСТРОЕК И СКРЫТЫЙ РЕЖИМ ЖЕРТВЫ
+               ========================================================= */
+            function syncSettingsUI() {
+                document.querySelectorAll('#baitSelector .chip-btn').forEach(btn => {
+                    btn.classList.toggle('selected', btn.dataset.bait === state.bait);
+                });
+                document.querySelectorAll('#trapSelector .chip-btn').forEach(btn => {
+                    btn.classList.toggle('selected', btn.dataset.trap === state.trap);
+                });
+                soundToggle.checked = state.sound;
+            }
+
+            function showToast(msg) {
+                toastEl.textContent = msg;
+                toastEl.classList.add('show');
+                clearTimeout(toastEl._t);
+                toastEl._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
+            }
+
+            settingsTrigger.addEventListener('click', () => {
+                syncSettingsUI();
+                settingsModal.classList.add('active');
+            });
+
+            closeSettingsBtn.addEventListener('click', () => {
+                settingsModal.classList.remove('active');
+            });
+
+            settingsModal.addEventListener('click', (e) => {
+                if (e.target === settingsModal) settingsModal.classList.remove('active');
+            });
+
+            document.querySelectorAll('#baitSelector .chip-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.bait = btn.dataset.bait;
+                    syncSettingsUI();
+                    renderBait();
+                });
+            });
+
+            document.querySelectorAll('#trapSelector .chip-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.trap = btn.dataset.trap;
+                    syncSettingsUI();
+                });
+            });
+
+            soundToggle.addEventListener('change', () => {
+                state.sound = soundToggle.checked;
+            });
+
+            victimModeBtn.addEventListener('click', () => {
+                state.hideSettings = true;
+                settingsTrigger.style.display = 'none';
+                settingsModal.classList.remove('active');
+                showToast('Настройки скрыты. Вернуть: тройной тап в верхний левый угол');
+            });
+
+            // Тройной тап по верхнему левому углу возвращает кнопку настроек
+            let cornerTaps = 0;
+            let cornerTimer = null;
+            secretCorner.addEventListener('click', () => {
+                cornerTaps++;
+                clearTimeout(cornerTimer);
+                if (cornerTaps >= 3) {
+                    cornerTaps = 0;
+                    state.hideSettings = false;
+                    settingsTrigger.style.display = 'block';
+                    showToast('Кнопка настроек восстановлена');
+                } else {
+                    cornerTimer = setTimeout(() => { cornerTaps = 0; }, 650);
+                }
+            });
+
+            // Копирование ссылки с параметрами (совместимо с iframe и Safari)
+            copyLinkBtn.addEventListener('click', () => {
+                const baseUrl = window.location.origin + window.location.pathname;
+                const url = `${baseUrl}?trap=${state.trap}&bait=${state.bait}&sound=${state.sound ? 1 : 0}&hide=1`;
+
+                const ta = document.createElement('textarea');
+                ta.value = url;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                ta.setSelectionRange(0, 99999);
+                try {
+                    document.execCommand('copy');
+                    showToast('Ссылка с параметрами скопирована!');
+                } catch (err) {
+                    showToast('Не удалось скопировать ссылку');
+                }
+                document.body.removeChild(ta);
+            });
+
+            /* =========================================================
+               11. ИНИЦИАЛИЗАЦИЯ
+               ========================================================= */
+            window.addEventListener('resize', () => {
+                if (crackCanvas.classList.contains('active')) {
+                    resizeCanvas();
+                }
+            });
+
+            renderBait();
+            syncSettingsUI();
+        })();
+    </script>
+</body>
+</html>
